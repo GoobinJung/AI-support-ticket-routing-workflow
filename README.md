@@ -2,8 +2,6 @@
 
 An n8n workflow that uses TypeSafe's JEV model to classify campus support emails by department and priority. Tickets go to IT, Housing, or Maintenance test inboxes. Requests outside those departments, uncertain decisions, and missing classification values go to manual review.
 
-Built as a team project for CMSC 3123 AI Technologies at Oklahoma Christian University.
-
 ## Workflow
 
 ```mermaid
