@@ -1,0 +1,190 @@
+{
+  "name": "AI Support Ticket Routing Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.typesafe.ai/v1/systemone",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  model: \"jev-latest\",\n  state: $json.snippet,\n  questions: {\n    department: {\n      type: \"choice\",\n      instructions: \"Which department should handle this campus support ticket?\",\n      criteria: {\n        IT: \"Wi-Fi, computers, software, passwords, and account access.\",\n        Housing: \"Room assignments, roommates, housing applications, and residence policies.\",\n        Maintenance: \"Physical repairs, plumbing, heating, cooling, and electrical problems.\",\n        Other: \"Requests outside IT, Housing, and Maintenance.\"\n      }\n    },\n    priority: {\n      type: \"choice\",\n      instructions: \"What priority should this campus support ticket receive based on the reported impact and urgency?\",\n      criteria: {\n        Low: \"General questions or non-urgent requests with little or no disruption.\",\n        Medium: \"A problem disrupting normal use that needs action, without evidence of a widespread outage or immediate security or safety risk.\",\n        High: \"A widespread service outage, or a security or safety problem requiring immediate attention.\"\n      }\n    }\n  }\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "55e2d4ec-ab98-541e-9d06-76c2320cd483",
+      "name": "JEV"
+    },
+    {
+      "parameters": {
+        "sendTo": "it@example.com",
+        "subject": "=[IT][{{ $json.answers.priority.choice }}] {{ $('Receive Ticket').item.json.Subject }}",
+        "emailType": "text",
+        "message": "=Department: {{ $json.answers.department.choice }}\nPriority: {{ $json.answers.priority.choice }}\n\nOriginal sender: {{ $('Receive Ticket').item.json.From }}\nOriginal subject: {{ $('Receive Ticket').item.json.Subject }}\n\nTicket preview:\n{{ $('Receive Ticket').item.json.snippet }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        -224
+      ],
+      "id": "91e5f20f-fb6e-573d-a0ef-090f0bb29c80",
+      "name": "IT"
+    },
+    {
+      "parameters": {
+        "sendTo": "housing@example.com",
+        "subject": "=[Housing][{{ $json.answers.priority.choice }}] {{ $('Receive Ticket').item.json.Subject }}",
+        "emailType": "text",
+        "message": "=Department: {{ $json.answers.department.choice }}\nPriority: {{ $json.answers.priority.choice }}\n\nOriginal sender: {{ $('Receive Ticket').item.json.From }}\nOriginal subject: {{ $('Receive Ticket').item.json.Subject }}\n\nTicket preview:\n{{ $('Receive Ticket').item.json.snippet }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        -64
+      ],
+      "id": "75c19aa2-d55b-590e-9297-409dacc19658",
+      "name": "Housing"
+    },
+    {
+      "parameters": {
+        "sendTo": "maintenance@example.com",
+        "subject": "=[Maintenance][{{ $json.answers.priority.choice }}] {{ $('Receive Ticket').item.json.Subject }}",
+        "emailType": "text",
+        "message": "=Department: {{ $json.answers.department.choice }}\nPriority: {{ $json.answers.priority.choice }}\n\nOriginal sender: {{ $('Receive Ticket').item.json.From }}\nOriginal subject: {{ $('Receive Ticket').item.json.Subject }}\n\nTicket preview:\n{{ $('Receive Ticket').item.json.snippet }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        96
+      ],
+      "id": "fa464651-975f-507a-bcd0-52eb1d316818",
+      "name": "Maintenance"
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Receive Ticket').item.json.id }}",
+        "labelIds": []
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        256
+      ],
+      "id": "5603be40-acfa-5fe4-91a4-4d20ce7a2167",
+      "name": "Manual Review"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "q": "in:inbox subject:\"AI-ROUTING-TEST\""
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0c625ba4-9dd0-5966-b77b-7fb875866de8",
+      "name": "Receive Ticket"
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "output": "={{ (() => {\n  const department = $json.answers?.department;\n  const priority = $json.answers?.priority;\n\n  const departments = [\"IT\", \"Housing\", \"Maintenance\"];\n  const priorities = [\"Low\", \"Medium\", \"High\"];\n\n  const validConfidence = value =>\n    typeof value === \"number\" && value >= 0.7 && value <= 1;\n\n  const index = departments.indexOf(department?.choice);\n\n  if (\n    index < 0 ||\n    !priorities.includes(priority?.choice) ||\n    !validConfidence(department?.confidence) ||\n    !validConfidence(priority?.confidence)\n  ) {\n    return 3;\n  }\n\n  return index;\n})() }}"
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        448,
+        -32
+      ],
+      "id": "9d426a98-a12a-58f6-95d4-65f5ebcdda14",
+      "name": "Ticket Distribution"
+    }
+  ],
+  "connections": {
+    "JEV": {
+      "main": [
+        [
+          {
+            "node": "Ticket Distribution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Ticket": {
+      "main": [
+        [
+          {
+            "node": "JEV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ticket Distribution": {
+      "main": [
+        [
+          {
+            "node": "IT",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Housing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Maintenance",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Manual Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}
